@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Chatter</string>
+    <string name="tagline">Private, instant conversations</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_updates">Updates</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="search_chats_hint">Search messages or chats</string>
+    <string name="search_contacts_hint">Search people</string>
+    <string name="message_hint">Message</string>
+    <string name="empty_chats_title">Start your first conversation</string>
+    <string name="empty_chats_subtitle">Message yourself to save notes, start a group room, or chat with anyone on Chatter.</string>
+    <string name="empty_status_title">Share a moment</string>
+    <string name="empty_status_subtitle">Post a quick text update visible for 24 hours to people on Chatter.</string>
+    <string name="empty_calls_title">No calls yet</string>
+    <string name="empty_calls_subtitle">Voice and video call records appear here whenever you log or start a call.</string>
+    <string name="empty_contacts_title">You\'re the first one here</string>
+    <string name="empty_contacts_subtitle">Others appear automatically once they sign in to Chatter with Google.</string>
+    <string name="settings_title">Settings</string>
+    <string name="sign_out">Sign out</string>
+    <string name="new_group">New group</string>
+    <string name="new_chat">New chat</string>
+    <string name="message_yourself">Message yourself</string>
+    <string name="saved_messages_subtitle">Notes, reminders &amp; links</string>
+    <string name="starred_messages">Starred messages</string>
+    <string name="about_default">Hey there! I am using Chatter.</string>
+</resources>
