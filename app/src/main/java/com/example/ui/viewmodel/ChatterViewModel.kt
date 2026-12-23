@@ -11,6 +11,7 @@ import com.example.data.Conversation
 import com.example.data.DirectoryEntry
 import com.example.data.MainTab
 import com.example.data.Message
+import com.example.data.SecurityGuard
 import com.example.data.StatusUpdate
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -68,6 +69,12 @@ class ChatterViewModel(
 
     private val _darkThemeOverride = MutableStateFlow<Boolean?>(null)
     val darkThemeOverride: StateFlow<Boolean?> = _darkThemeOverride.asStateFlow()
+
+    private val _showChatWallpaper = MutableStateFlow(true)
+    val showChatWallpaper: StateFlow<Boolean> = _showChatWallpaper.asStateFlow()
+
+    private val _starredMessagesState = MutableStateFlow<UiState<List<Pair<Conversation, Message>>>>(UiState.Loading)
+    val starredMessagesState: StateFlow<UiState<List<Pair<Conversation, Message>>>> = _starredMessagesState.asStateFlow()
 
     private val _snackbarMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarMessage: SharedFlow<String> = _snackbarMessage.asSharedFlow()
@@ -213,6 +220,24 @@ class ChatterViewModel(
         _darkThemeOverride.value = !currentlyDark
     }
 
+    fun toggleChatWallpaper() {
+        _showChatWallpaper.value = !_showChatWallpaper.value
+    }
+
+    fun loadStarredMessages() {
+        val convs = (conversationsState.value as? UiState.Success)?.data ?: emptyList()
+        _starredMessagesState.value = UiState.Loading
+        viewModelScope.launch {
+            repository.fetchStarredMessages(currentUserId, convs)
+                .onSuccess { list ->
+                    _starredMessagesState.value = UiState.Success(list)
+                }
+                .onFailure { error ->
+                    _starredMessagesState.value = UiState.Error(friendlyFirestoreMessage(error))
+                }
+        }
+    }
+
     fun openSelfChat() {
         viewModelScope.launch {
             repository.openOrCreateSelfConversation(currentDisplayName())
@@ -236,6 +261,13 @@ class ChatterViewModel(
         selectedPeers: List<DirectoryEntry>,
         onSuccess: (String) -> Unit
     ) {
+        when (val limit = SecurityGuard.checkRateLimit(SecurityGuard.Action.CREATE_GROUP)) {
+            is SecurityGuard.RateLimitResult.Limited -> {
+                _snackbarMessage.tryEmit(limit.message)
+                return
+            }
+            SecurityGuard.RateLimitResult.Allowed -> Unit
+        }
         viewModelScope.launch {
             repository.createGroupConversation(
                 groupTitle = title,
@@ -260,6 +292,13 @@ class ChatterViewModel(
         attachmentUri: String? = null,
         voiceDurationSec: Long? = null
     ) {
+        when (val limit = SecurityGuard.checkRateLimit(SecurityGuard.Action.SEND_MESSAGE)) {
+            is SecurityGuard.RateLimitResult.Limited -> {
+                _snackbarMessage.tryEmit(limit.message)
+                return
+            }
+            SecurityGuard.RateLimitResult.Allowed -> Unit
+        }
         val reply = _replyingTo.value
         viewModelScope.launch {
             repository.sendMessage(
@@ -338,6 +377,11 @@ class ChatterViewModel(
     fun toggleStar(conversationId: String, message: Message) {
         viewModelScope.launch {
             repository.toggleStarMessage(conversationId, message)
+                .onSuccess {
+                    if (currentRoute.value is AppRoute.StarredMessages) {
+                        loadStarredMessages()
+                    }
+                }
                 .onFailure { _snackbarMessage.tryEmit(friendlyFirestoreMessage(it)) }
         }
     }
@@ -350,6 +394,13 @@ class ChatterViewModel(
     }
 
     fun postStatus(text: String, backgroundColorIndex: Long, onSuccess: () -> Unit) {
+        when (val limit = SecurityGuard.checkRateLimit(SecurityGuard.Action.POST_STATUS)) {
+            is SecurityGuard.RateLimitResult.Limited -> {
+                _snackbarMessage.tryEmit(limit.message)
+                return
+            }
+            SecurityGuard.RateLimitResult.Allowed -> Unit
+        }
         viewModelScope.launch {
             repository.postStatus(
                 userName = currentDisplayName(),
@@ -419,6 +470,13 @@ class ChatterViewModel(
         online: Boolean,
         onSuccess: () -> Unit = {}
     ) {
+        when (val limit = SecurityGuard.checkRateLimit(SecurityGuard.Action.PROFILE_UPDATE)) {
+            is SecurityGuard.RateLimitResult.Limited -> {
+                _snackbarMessage.tryEmit(limit.message)
+                return
+            }
+            SecurityGuard.RateLimitResult.Allowed -> Unit
+        }
         viewModelScope.launch {
             repository.updateProfile(displayName, about, phone, online)
                 .onSuccess {

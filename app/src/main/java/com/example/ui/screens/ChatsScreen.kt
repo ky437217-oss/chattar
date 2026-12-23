@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ChatFilter
+import com.example.data.ChatTriageResult
 import com.example.data.Conversation
 import com.example.data.DirectoryEntry
 import com.example.data.UiState
@@ -94,7 +99,14 @@ fun ChatsScreen(
     onToggleMute: (Conversation) -> Unit,
     onDeleteConversation: (Conversation) -> Unit,
     onOpenSelfChat: () -> Unit,
-    onCreateGroupClick: () -> Unit
+    onCreateGroupClick: () -> Unit,
+    onOpenDirectChat: (DirectoryEntry) -> Unit = {},
+    triageMap: Map<String, ChatTriageResult> = emptyMap(),
+    isTriaging: Boolean = false,
+    sortByPriority: Boolean = false,
+    triageError: String? = null,
+    onRunTriage: (List<Conversation>) -> Unit = {},
+    onToggleSortByPriority: () -> Unit = {}
 ) {
     var actionTarget by remember { mutableStateOf<Conversation?>(null) }
     var deleteConfirmTarget by remember { mutableStateOf<Conversation?>(null) }
@@ -148,11 +160,63 @@ fun ChatsScreen(
                 .testTag("search_chats_input")
         )
 
-        // Filter Chips
+        // Filter Chips + AI Triage Controls
+        val allConversations = (conversationsState as? UiState.Success)?.data ?: emptyList()
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            item(key = "ai_triage_chip") {
+                FilterChip(
+                    selected = isTriaging,
+                    onClick = { onRunTriage(allConversations) },
+                    enabled = allConversations.isNotEmpty() && !isTriaging,
+                    leadingIcon = {
+                        if (isTriaging) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    },
+                    label = {
+                        Text(
+                            text = if (isTriaging) "Scoring…" else stringResource(R.string.ai_triage_button),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        iconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    modifier = Modifier.testTag("chat_ai_triage_button")
+                )
+            }
+            if (triageMap.isNotEmpty()) {
+                item(key = "ai_priority_sort_chip") {
+                    FilterChip(
+                        selected = sortByPriority,
+                        onClick = onToggleSortByPriority,
+                        label = {
+                            Text(
+                                text = stringResource(R.string.ai_priority_sort),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        ),
+                        modifier = Modifier.testTag("chat_ai_priority_sort")
+                    )
+                }
+            }
             items(ChatFilter.entries) { filter ->
                 val selected = filter == selectedFilter
                 FilterChip(
@@ -179,13 +243,37 @@ fun ChatsScreen(
             }
         }
 
+        if (!triageError.isNullOrBlank()) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = triageError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
         when (conversationsState) {
             is UiState.Loading -> LoadingCenter()
             is UiState.Error -> ErrorStatePane(message = conversationsState.message)
             is UiState.Success -> {
-                val filtered = remember(conversationsState.data, searchQuery, selectedFilter, currentUserId) {
+                val filtered = remember(
+                    conversationsState.data,
+                    searchQuery,
+                    selectedFilter,
+                    currentUserId,
+                    triageMap,
+                    sortByPriority
+                ) {
                     val q = searchQuery.trim().lowercase()
-                    conversationsState.data.filter { conv ->
+                    val matching = conversationsState.data.filter { conv ->
                         val matchesFilter = when (selectedFilter) {
                             ChatFilter.ALL -> true
                             ChatFilter.UNREAD -> conv.unreadCountFor(currentUserId) > 0
@@ -194,9 +282,13 @@ fun ChatsScreen(
                         }
                         val matchesQuery = q.isEmpty() ||
                             conv.displayTitle(currentUserId).lowercase().contains(q) ||
-                            conv.lastMessageText.lowercase().contains(q)
+                            conv.lastMessageText.lowercase().contains(q) ||
+                            (triageMap[conv.id]?.category?.lowercase()?.contains(q) == true)
                         matchesFilter && matchesQuery
                     }
+                    if (sortByPriority && triageMap.isNotEmpty()) {
+                        matching.sortedByDescending { triageMap[it.id]?.score ?: 0 }
+                    } else matching
                 }
 
                 if (conversationsState.data.isEmpty()) {
@@ -218,24 +310,81 @@ fun ChatsScreen(
                         )
                     }
                 } else {
+                    val activeContacts = remember(directory, currentUserId) {
+                        directory.filter { it.userId != currentUserId }.take(12)
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 96.dp)
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filtered, key = { it.id }) { conversation ->
+                        // Squircle People & Actions Strip
+                        item(key = "active_people_strip") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                item(key = "bubble_notes") {
+                                    QuickPeopleBubble(
+                                        label = "Notes",
+                                        onClick = onOpenSelfChat,
+                                        avatar = {
+                                            AvatarCircle(
+                                                name = "Notes",
+                                                isSelf = true,
+                                                size = 52.dp
+                                            )
+                                        }
+                                    )
+                                }
+                                item(key = "bubble_new_room") {
+                                    QuickPeopleBubble(
+                                        label = "Room",
+                                        onClick = onCreateGroupClick,
+                                        avatar = {
+                                            AvatarCircle(
+                                                name = "Room",
+                                                isGroup = true,
+                                                colorIndex = 2,
+                                                size = 52.dp
+                                            )
+                                        }
+                                    )
+                                }
+                                itemsIndexed(
+                                    items = activeContacts,
+                                    key = { index, it -> it.userId.ifBlank { "contact_$index" } }
+                                ) { _, entry ->
+                                    QuickPeopleBubble(
+                                        label = entry.displayName.substringBefore(" "),
+                                        onClick = { onOpenDirectChat(entry) },
+                                        avatar = {
+                                            AvatarCircle(
+                                                name = entry.displayName,
+                                                photoUrl = entry.photoUrl,
+                                                size = 52.dp,
+                                                showOnlineDot = entry.online,
+                                                ringColor = if (entry.online) MaterialTheme.colorScheme.tertiary else null
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        itemsIndexed(
+                            items = filtered,
+                            key = { index, it -> it.id.ifBlank { "conv_$index" } }
+                        ) { _, conversation ->
                             val peerUid = conversation.otherMemberUid(currentUserId)
                             ConversationRow(
                                 conversation = conversation,
                                 currentUserId = currentUserId,
                                 peerPhotoUrl = peerUid?.let { photoMap[it] },
                                 peerOnline = peerUid?.let { onlineMap[it] } ?: false,
+                                triage = triageMap[conversation.id],
                                 onClick = { onConversationClick(conversation) },
                                 onLongClick = { actionTarget = conversation }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 82.dp, end = 16.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             )
                         }
                     }
@@ -329,6 +478,7 @@ private fun ConversationRow(
     currentUserId: String,
     peerPhotoUrl: String?,
     peerOnline: Boolean,
+    triage: ChatTriageResult? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -339,12 +489,34 @@ private fun ConversationRow(
     val title = conversation.displayTitle(currentUserId)
     val isMine = conversation.lastMessageSenderId == currentUserId && conversation.lastMessageType != "system"
 
+    val shape = RoundedCornerShape(22.dp)
+    Surface(
+        shape = shape,
+        color = if (unread > 0) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            width = if (unread > 0) 1.5.dp else 1.dp,
+            color = if (unread > 0) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            }
+        ),
+        tonalElevation = if (unread > 0) 3.dp else 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .testTag("conversation_row_${conversation.id}")
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("conversation_row_${conversation.id}"),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AvatarCircle(
@@ -471,7 +643,54 @@ private fun ConversationRow(
                     }
                 }
             }
+            if (triage != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                val badgeBg = when (triage.priority) {
+                    "urgent" -> MaterialTheme.colorScheme.errorContainer
+                    "important" -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.secondaryContainer
+                }
+                val badgeFg = when (triage.priority) {
+                    "urgent" -> MaterialTheme.colorScheme.onErrorContainer
+                    "important" -> MaterialTheme.colorScheme.onTertiaryContainer
+                    else -> MaterialTheme.colorScheme.onSecondaryContainer
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(color = badgeBg, shape = RoundedCornerShape(8.dp)) {
+                        Text(
+                            text = "${triage.priority.replaceFirstChar { it.uppercase() }} • ${triage.score}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeFg,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = triage.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (triage.needsReply) {
+                        Text(
+                            text = "Reply needed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
         }
+    }
     }
 }
 
@@ -495,8 +714,8 @@ private fun EmptyChatsState(
                 .height(180.dp)
         ) {
             Image(
-                painter = painterResource(id = R.drawable.img_empty_chats_1798017592242),
-                contentDescription = "Start chatting illustration",
+                painter = painterResource(id = R.drawable.img_empty_inbox_indigo_1798022588595),
+                contentDescription = "Empty inbox illustration",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -541,5 +760,32 @@ private fun EmptyChatsState(
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.new_group))
         }
+    }
+}
+
+@Composable
+private fun QuickPeopleBubble(
+    label: String,
+    onClick: () -> Unit,
+    avatar: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(62.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        avatar()
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }

@@ -65,7 +65,7 @@ import com.example.data.onGoogleSignInClicked
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { runCatching { CredentialManager.create(context) }.getOrNull() }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -73,13 +73,15 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
     LaunchedEffect(Unit) {
         visible = true
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+        if (credentialManager != null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     Box(
@@ -110,21 +112,33 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             // Brand header & illustration
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    tonalElevation = 4.dp,
-                    modifier = Modifier.size(64.dp)
+                    tonalElevation = 6.dp,
+                    modifier = Modifier.size(66.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Forum,
                             contentDescription = "Chatter logo",
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = Color.White,
                             modifier = Modifier.size(34.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.displaySmall,
@@ -137,16 +151,16 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(22.dp))
                 AnimatedVisibility(visible = visible, enter = fadeIn()) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_auth_hero_1798017558827),
-                        contentDescription = "Floating message bubbles illustration",
+                        painter = painterResource(id = R.drawable.img_auth_hero_indigo_1798022588515),
+                        contentDescription = "Futuristic glass message cards illustration",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(190.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .height(195.dp)
+                            .clip(RoundedCornerShape(26.dp))
                     )
                 }
             }
@@ -155,23 +169,23 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 24.dp),
+                    .padding(vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AuthHighlightRow(
                     icon = Icons.Rounded.Bolt,
-                    title = "Instant real-time sync",
-                    subtitle = "Messages, ticks, and reactions sync live across devices."
+                    title = "AI-sorted priority inbox",
+                    subtitle = "Urgency scores, smart replies, summaries & tone rewrite built in."
                 )
                 AuthHighlightRow(
                     icon = Icons.Rounded.Groups,
-                    title = "Groups, status & notes",
-                    subtitle = "Create team rooms, share 24h updates, and message yourself."
+                    title = "Rooms, Pulse cards & notes",
+                    subtitle = "Launch group spaces, drop 24h mood cards, and save AI drafts."
                 )
                 AuthHighlightRow(
                     icon = Icons.Rounded.Lock,
                     title = "Private by design",
-                    subtitle = "Your email stays strictly private; only your name is discoverable."
+                    subtitle = "Google Sign-In keeps your email hidden from the public directory."
                 )
             }
 
@@ -200,11 +214,16 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
                 Button(
                     onClick = {
+                        val cm = credentialManager
+                        if (cm == null) {
+                            errorMessage = "Google Sign-In services are unavailable on this device."
+                            return@Button
+                        }
                         errorMessage = null
                         isLoading = true
                         onGoogleSignInClicked(
                             context = context,
-                            credentialManager = credentialManager,
+                            credentialManager = cm,
                             onAuthSuccess = {
                                 isLoading = false
                                 onAuthSuccess()
@@ -248,7 +267,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         ) {
                             Text(
                                 text = "G",
-                                color = Color(0xFF0B5D4A),
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge
                             )

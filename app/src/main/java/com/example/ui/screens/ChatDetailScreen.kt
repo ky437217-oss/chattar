@@ -8,7 +8,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +39,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,26 +49,34 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -98,6 +114,8 @@ import com.example.R
 import com.example.data.Conversation
 import com.example.data.DirectoryEntry
 import com.example.data.Message
+import com.example.data.RewriteTone
+import com.example.data.ThreadCatchUp
 import com.example.data.UiState
 import com.example.ui.components.AvatarCircle
 import com.example.ui.components.ErrorStatePane
@@ -109,12 +127,15 @@ import com.example.ui.components.formatDuration
 import com.example.ui.components.isSameDay
 import com.example.ui.theme.AvatarPalette
 import com.example.ui.theme.ChatterThemeExtras
-import com.example.ui.theme.ReplyAccentEmerald
+import com.example.ui.theme.ReplyAccentCoral
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private val QUICK_REACTIONS = listOf("❤️", "😂", "👍", "😮", "😢", "🙏")
+private val EMOJI_SHORTCUTS = listOf("😀", "😂", "❤️", "👍", "🔥", "🎉", "🙏", "👏")
+private val DIRECT_STARTERS = listOf("Hey! 👋", "How's it going?", "Got a quick minute?")
+private val SELF_STARTERS = listOf("Shopping list:", "Reminder:", "Quick idea:")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,7 +156,18 @@ fun ChatDetailScreen(
     onDeleteMessage: (Message) -> Unit,
     onMarkRead: () -> Unit,
     onLogCall: (callType: String) -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
+    showWallpaper: Boolean = true,
+    catchUpState: UiState<ThreadCatchUp>? = null,
+    smartReplies: List<String> = emptyList(),
+    isGeneratingReplies: Boolean = false,
+    repliesError: String? = null,
+    isRewriting: Boolean = false,
+    onRequestCatchUp: (List<Message>) -> Unit = {},
+    onDismissCatchUp: () -> Unit = {},
+    onRequestSmartReplies: (List<Message>) -> Unit = {},
+    onClearSmartReplies: () -> Unit = {},
+    onRewriteDraft: (String, RewriteTone, (String) -> Unit) -> Unit = { _, _, _ -> }
 ) {
     BackHandler { onBack() }
 
@@ -148,6 +180,8 @@ fun ChatDetailScreen(
     var searchExpanded by remember { mutableStateOf(false) }
     var selectedMessage by remember { mutableStateOf<Message?>(null) }
     var showVoiceRecorder by remember { mutableStateOf(false) }
+    var showEmojiBar by remember { mutableStateOf(false) }
+    var showRewriteBar by remember { mutableStateOf(false) }
     var showQuickMediaCaption by remember { mutableStateOf<Uri?>(null) }
     var mediaCaption by remember { mutableStateOf("") }
 
@@ -274,6 +308,18 @@ fun ChatDetailScreen(
                             Icon(Icons.Rounded.Call, contentDescription = "Voice call invite")
                         }
                     }
+                    IconButton(
+                        onClick = { onRequestCatchUp(messageList) },
+                        enabled = messageList.isNotEmpty(),
+                        modifier = Modifier.testTag("chat_ai_catch_up_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "AI Catch-up summary",
+                            tint = if (messageList.isNotEmpty()) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        )
+                    }
                     IconButton(onClick = {
                         searchExpanded = !searchExpanded
                         if (!searchExpanded) onInChatSearchChange("")
@@ -317,31 +363,40 @@ fun ChatDetailScreen(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_chat_wallpaper_1798017561366),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(palette.chatWallpaperScrim)
-            )
+            if (showWallpaper) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_chat_aurora_bg_1798022588076),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.chatWallpaperScrim)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                )
+            }
 
             when (messagesState) {
                 is UiState.Loading -> LoadingCenter()
                 is UiState.Error -> ErrorStatePane(message = messagesState.message)
                 is UiState.Success -> {
                     if (displayedMessages.isEmpty()) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 shape = RoundedCornerShape(18.dp),
                                 tonalElevation = 2.dp
                             ) {
@@ -356,6 +411,35 @@ fun ChatDetailScreen(
                                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
                                 )
                             }
+                            if (inChatSearchQuery.isBlank()) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                val starters = if (conversation.type == "self") SELF_STARTERS else DIRECT_STARTERS
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                ) {
+                                    starters.forEach { starter ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(20.dp),
+                                            modifier = Modifier.clickable {
+                                                if (conversation.type == "self") {
+                                                    draft = "$starter "
+                                                } else {
+                                                    onSendMessage(starter, "text", null, null, null)
+                                                }
+                                            }
+                                        ) {
+                                            Text(
+                                                text = starter,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } else {
                         LazyColumn(
@@ -366,7 +450,7 @@ fun ChatDetailScreen(
                         ) {
                             itemsIndexed(
                                 items = displayedMessages,
-                                key = { _, msg -> msg.id }
+                                key = { index, msg -> msg.id.ifBlank { "msg_$index" } }
                             ) { index, message ->
                                 val prev = displayedMessages.getOrNull(index - 1)
                                 val showDateHeader = prev == null || !isSameDay(prev.createdAt, message.createdAt)
@@ -438,14 +522,14 @@ fun ChatDetailScreen(
                                     .width(4.dp)
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(ReplyAccentEmerald)
+                                    .background(ReplyAccentCoral)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (reply.senderId == currentUserId) "You" else reply.senderName,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = ReplyAccentEmerald,
+                                    color = ReplyAccentCoral,
                                     maxLines = 1
                                 )
                                 Text(
@@ -458,6 +542,143 @@ fun ChatDetailScreen(
                             }
                             IconButton(onClick = { onReplySelect(null) }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Cancel reply")
+                            }
+                        }
+                    }
+                }
+
+                // AI Smart Replies & Rewrite quick bar
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                ) {
+                    item(key = "ai_smart_replies_trigger") {
+                        AssistChip(
+                            onClick = { onRequestSmartReplies(messageList) },
+                            enabled = !isGeneratingReplies,
+                            leadingIcon = {
+                                if (isGeneratingReplies) {
+                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = if (isGeneratingReplies) "Thinking…" else stringResource(R.string.ai_smart_replies),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            modifier = Modifier.testTag("chat_smart_replies_button")
+                        )
+                    }
+                    if (draft.isNotBlank()) {
+                        item(key = "ai_rewrite_trigger") {
+                            AssistChip(
+                                onClick = { showRewriteBar = !showRewriteBar },
+                                enabled = !isRewriting,
+                                leadingIcon = {
+                                    if (isRewriting) {
+                                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.AutoFixHigh,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = if (isRewriting) "Rewriting…" else stringResource(R.string.ai_rewrite),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                modifier = Modifier.testTag("chat_rewrite_toggle")
+                            )
+                        }
+                    }
+                    items(smartReplies.size) { idx ->
+                        val suggestion = smartReplies[idx]
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.clickable {
+                                draft = suggestion
+                                onClearSmartReplies()
+                            }
+                        ) {
+                            Text(
+                                text = suggestion,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!repliesError.isNullOrBlank()) {
+                    Text(
+                        text = repliesError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = showRewriteBar && draft.isNotBlank()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        items(RewriteTone.entries.size) { idx ->
+                            val tone = RewriteTone.entries[idx]
+                            AssistChip(
+                                onClick = {
+                                    onRewriteDraft(draft, tone) { rewritten ->
+                                        draft = rewritten.take(2000)
+                                        showRewriteBar = false
+                                    }
+                                },
+                                enabled = !isRewriting,
+                                label = { Text("✨ ${tone.label}", style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = showEmojiBar) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        EMOJI_SHORTCUTS.forEach { emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        if (draft.length + emoji.length <= 2000) {
+                                            draft += emoji
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = emoji, style = MaterialTheme.typography.titleMedium)
                             }
                         }
                     }
@@ -476,8 +697,19 @@ fun ChatDetailScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.Bottom,
-                            modifier = Modifier.padding(start = 16.dp, end = 4.dp)
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp)
                         ) {
+                            IconButton(
+                                onClick = { showEmojiBar = !showEmojiBar },
+                                modifier = Modifier.testTag("chat_emoji_toggle")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mood,
+                                    contentDescription = "Toggle quick emojis",
+                                    tint = if (showEmojiBar) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             OutlinedTextField(
                                 value = draft,
                                 onValueChange = { if (it.length <= 2000) draft = it },
@@ -524,6 +756,7 @@ fun ChatDetailScreen(
                                 if (hasText) {
                                     val outgoing = draft
                                     draft = ""
+                                    showEmojiBar = false
                                     onSendMessage(outgoing, "text", null, null, null)
                                 } else {
                                     showVoiceRecorder = true
@@ -532,12 +765,18 @@ fun ChatDetailScreen(
                             .testTag("chat_send_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (hasText) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Mic,
-                                contentDescription = if (hasText) "Send message" else "Send voice note",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            AnimatedContent(
+                                targetState = hasText,
+                                transitionSpec = { (fadeIn() + scaleIn()) togetherWith (fadeOut() + scaleOut()) },
+                                label = "send_mic_icon"
+                            ) { showSend ->
+                                Icon(
+                                    imageVector = if (showSend) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Mic,
+                                    contentDescription = if (showSend) "Send message" else "Send voice note",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -696,6 +935,134 @@ fun ChatDetailScreen(
             }
         )
     }
+
+    // AI Catch-Up Summary Bottom Sheet
+    catchUpState?.let { state ->
+        ModalBottomSheet(onDismissRequest = onDismissCatchUp) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "AI Catch-Up",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                when (state) {
+                    is UiState.Loading -> {
+                        Row(
+                            modifier = Modifier.padding(vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Summarizing recent messages…")
+                        }
+                    }
+                    is UiState.Error -> {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = state.message,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    }
+                    is UiState.Success -> {
+                        val summary = state.data
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = if (summary.needsReply) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(18.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (summary.needsReply) Icons.Rounded.Schedule else Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = if (summary.needsReply) MaterialTheme.colorScheme.onErrorContainer
+                                        else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (summary.needsReply) "Reply needed" else "All caught up",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (summary.needsReply) MaterialTheme.colorScheme.onErrorContainer
+                                        else MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${summary.mood} • Urgency ${summary.urgencyScore}/100",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { summary.urgencyScore / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                        if (summary.summaryBullets.isNotEmpty()) {
+                            Text(
+                                text = "Highlights",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            summary.summaryBullets.forEach { bullet ->
+                                Text(
+                                    text = "• $bullet",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                        if (summary.actionItems.isNotEmpty()) {
+                            Text(
+                                text = "Action items",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            summary.actionItems.forEach { item ->
+                                Text(
+                                    text = "☐ $item",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -780,14 +1147,14 @@ private fun MessageBubble(
                             modifier = Modifier
                                 .width(3.dp)
                                 .height(26.dp)
-                                .background(ReplyAccentEmerald)
+                                .background(ReplyAccentCoral)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Column {
                             Text(
                                 text = message.replyToSender ?: "Message",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ReplyAccentEmerald,
+                                color = ReplyAccentCoral,
                                 maxLines = 1
                             )
                             Text(

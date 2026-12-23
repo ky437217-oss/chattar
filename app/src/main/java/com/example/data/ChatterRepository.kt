@@ -66,7 +66,7 @@ class ChatterRepository(
             val fallbackName = (user.displayName?.takeIf { it.isNotBlank() }
                 ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
                 ?: "Chatter User").take(60)
-            val photoUrl = user.photoUrl?.toString()?.take(500)
+            val photoUrl = SecurityGuard.sanitizeUri(user.photoUrl?.toString())
             val email = (user.email ?: "").take(200)
 
             val profile = if (!existingUserSnap.exists()) {
@@ -142,8 +142,8 @@ class ChatterRepository(
     }
 
     fun observeMyProfile(userId: String): Flow<UserProfile?> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "users/$uid"
         emitAll(
             db.collection("users").document(uid)
@@ -166,9 +166,9 @@ class ChatterRepository(
         phone: String?,
         online: Boolean
     ): Result<Unit> {
-        val safeName = displayName.trim().take(60)
-        val safeAbout = about.trim().take(140)
-        val safePhone = phone?.trim()?.take(30)?.takeIf { it.isNotEmpty() }
+        val safeName = SecurityGuard.sanitizeText(displayName, 60)
+        val safeAbout = SecurityGuard.sanitizeText(about, 140)
+        val safePhone = phone?.let { SecurityGuard.sanitizeText(it, 30) }?.takeIf { it.isNotEmpty() }
         if (safeName.isEmpty()) {
             return Result.failure(IllegalArgumentException("Display name cannot be empty."))
         }
@@ -222,8 +222,8 @@ class ChatterRepository(
     }
 
     fun observeDirectory(userId: String): Flow<List<DirectoryEntry>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "directory"
         emitAll(
             db.collection(path)
@@ -242,8 +242,8 @@ class ChatterRepository(
     // --- Conversations ---
 
     fun observeConversations(userId: String): Flow<List<Conversation>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "conversations"
         emitAll(
             db.collection(path)
@@ -353,11 +353,11 @@ class ChatterRepository(
         myName: String,
         selectedPeers: List<DirectoryEntry>
     ): Result<String> {
-        val safeTitle = groupTitle.trim().take(80)
+        val safeTitle = SecurityGuard.sanitizeText(groupTitle, 80)
         if (safeTitle.isEmpty()) {
             return Result.failure(IllegalArgumentException("Please enter a group name."))
         }
-        val safeDesc = groupDescription.trim().take(240)
+        val safeDesc = SecurityGuard.sanitizeText(groupDescription, 240)
         return try {
             val uid = requireUserId()
             val safeMyName = myName.trim().ifBlank { "You" }.take(80)
@@ -500,8 +500,8 @@ class ChatterRepository(
     // --- Messages ---
 
     fun observeMessages(conversationId: String, userId: String): Flow<List<Message>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "conversations/$conversationId/messages"
         emitAll(
             db.collection("conversations").document(conversationId).collection("messages")
@@ -527,13 +527,15 @@ class ChatterRepository(
         voiceDurationSec: Long? = null,
         replyTo: Message? = null
     ): Result<Unit> {
-        val trimmedText = text.trim().take(2000)
+        val trimmedText = SecurityGuard.sanitizeText(text, 2000)
         if (trimmedText.isEmpty() && type == "text") {
             return Result.failure(IllegalArgumentException("Message cannot be empty."))
         }
+        val safeAttachmentUri = SecurityGuard.sanitizeUri(attachmentUri)
+        val safeAttachmentName = attachmentName?.let { SecurityGuard.sanitizeText(it, 120) }?.takeIf { it.isNotEmpty() }
         return try {
             val uid = requireUserId()
-            val safeSender = senderName.trim().ifBlank { "You" }.take(80)
+            val safeSender = SecurityGuard.sanitizeText(senderName, 80).ifBlank { "You" }
             val convRef = db.collection("conversations").document(conversation.id)
             val msgRef = convRef.collection("messages").document()
             val safeMembers = if (uid in conversation.memberUids) conversation.memberUids else (conversation.memberUids + uid).distinct().take(50)
@@ -547,8 +549,8 @@ class ChatterRepository(
                 "text" to trimmedText,
                 "type" to type,
                 "status" to initialStatus,
-                "attachmentName" to attachmentName?.take(120),
-                "attachmentUri" to attachmentUri?.take(500),
+                "attachmentName" to safeAttachmentName,
+                "attachmentUri" to safeAttachmentUri,
                 "voiceDurationSec" to voiceDurationSec?.coerceIn(0L, 3600L),
                 "replyToId" to replyTo?.id?.take(128)?.takeIf { it.isNotBlank() },
                 "replyToText" to replyTo?.text?.take(240)?.takeIf { it.isNotBlank() },
@@ -695,11 +697,43 @@ class ChatterRepository(
         }
     }
 
+    suspend fun fetchStarredMessages(
+        userId: String,
+        conversations: List<Conversation>
+    ): Result<List<Pair<Conversation, Message>>> {
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "User mismatch" }
+            val results = mutableListOf<Pair<Conversation, Message>>()
+            for (conv in conversations.take(25)) {
+                val snap = db.collection("conversations").document(conv.id)
+                    .collection("messages")
+                    .whereArrayContains("memberUids", uid)
+                    .get()
+                    .await()
+                val msgs = snap.toObjects(
+                    Message::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                )
+                msgs.filter { !it.deleted && it.isStarredByUser(uid) }
+                    .forEach { results.add(conv to it) }
+            }
+            Result.success(
+                results.sortedByDescending { it.second.createdAt ?: Timestamp(0, 0) }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, "conversations/*/messages")
+            Result.failure(e)
+        }
+    }
+
     // --- Status Updates ---
 
     fun observeStatuses(userId: String): Flow<List<StatusUpdate>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "statuses"
         emitAll(
             db.collection(path)
@@ -725,7 +759,7 @@ class ChatterRepository(
         text: String,
         backgroundColorIndex: Long
     ): Result<Unit> {
-        val safeText = text.trim().take(280)
+        val safeText = SecurityGuard.sanitizeText(text, 280)
         if (safeText.isEmpty()) {
             return Result.failure(IllegalArgumentException("Status text cannot be empty."))
         }
@@ -734,8 +768,8 @@ class ChatterRepository(
             val statusRef = db.collection("statuses").document()
             val payload = mapOf(
                 "userId" to uid,
-                "userName" to userName.trim().ifBlank { "Chatter User" }.take(80),
-                "userPhotoUrl" to userPhotoUrl?.take(500),
+                "userName" to SecurityGuard.sanitizeText(userName, 80).ifBlank { "Chatter User" },
+                "userPhotoUrl" to SecurityGuard.sanitizeUri(userPhotoUrl),
                 "text" to safeText,
                 "backgroundColorIndex" to backgroundColorIndex.coerceIn(0L, 7L),
                 "visibility" to "public",
@@ -790,8 +824,8 @@ class ChatterRepository(
     // --- Call Logs (/users/{userId}/calls) ---
 
     fun observeCallLogs(userId: String): Flow<List<CallLog>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "User mismatch" }
+        val uid = auth.currentUser?.uid ?: return@flow
+        if (uid != userId) return@flow
         val path = "users/$uid/calls"
         emitAll(
             db.collection("users").document(uid).collection("calls")
@@ -820,8 +854,8 @@ class ChatterRepository(
             val callRef = db.collection("users").document(uid).collection("calls").document()
             val payload = mapOf(
                 "peerId" to peerId.take(128).ifBlank { "unknown" },
-                "peerName" to peerName.trim().ifBlank { "Contact" }.take(80),
-                "peerPhotoUrl" to peerPhotoUrl?.take(500),
+                "peerName" to SecurityGuard.sanitizeText(peerName, 80).ifBlank { "Contact" },
+                "peerPhotoUrl" to SecurityGuard.sanitizeUri(peerPhotoUrl),
                 "conversationId" to conversationId?.take(128),
                 "callType" to if (callType == "video") "video" else "voice",
                 "direction" to when (direction) {

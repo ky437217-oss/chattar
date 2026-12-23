@@ -153,10 +153,11 @@ enum class ChatFilter(val label: String) {
 }
 
 enum class MainTab(val label: String) {
-    CHATS("Chats"),
-    UPDATES("Updates"),
+    CHATS("Inbox"),
+    AI("AI"),
+    UPDATES("Pulse"),
     CALLS("Calls"),
-    CONTACTS("Contacts")
+    CONTACTS("People")
 }
 
 sealed interface AppRoute {

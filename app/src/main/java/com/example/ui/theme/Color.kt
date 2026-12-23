@@ -2,105 +2,110 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Brand Palette — Deep Emerald & Fresh Teal (Chatter Identity)
-val EmeraldPrimary = Color(0xFF0B5D4A)
-val EmeraldOnPrimary = Color(0xFFFFFFFF)
-val EmeraldPrimaryContainer = Color(0xFFD0F4E8)
-val EmeraldOnPrimaryContainer = Color(0xFF032D22)
+// Core Brand Palette — Electric Indigo, Midnight Obsidian, Coral & Cyan
+val IndigoPrimary = Color(0xFF4F46E5)
+val IndigoOnPrimary = Color(0xFFFFFFFF)
+val IndigoPrimaryContainer = Color(0xFFE0E7FF)
+val IndigoOnPrimaryContainer = Color(0xFF1E1B4B)
 
-val TealSecondary = Color(0xFF0E7C6B)
-val TealOnSecondary = Color(0xFFFFFFFF)
-val TealSecondaryContainer = Color(0xFFCDEFE8)
-val TealOnSecondaryContainer = Color(0xFF05332C)
+val CoralSecondary = Color(0xFFE11D48)
+val CoralOnSecondary = Color(0xFFFFFFFF)
+val CoralSecondaryContainer = Color(0xFFFFE4E6)
+val CoralOnSecondaryContainer = Color(0xFF4C0519)
 
-val MintTertiary = Color(0xFF14B8A6)
-val MintOnTertiary = Color(0xFFFFFFFF)
-val MintTertiaryContainer = Color(0xFFCCFBF1)
-val MintOnTertiaryContainer = Color(0xFF042F2E)
+val CyanTertiary = Color(0xFF0891B2)
+val CyanOnTertiary = Color(0xFFFFFFFF)
+val CyanTertiaryContainer = Color(0xFFCFFAFE)
+val CyanOnTertiaryContainer = Color(0xFF083344)
 
-// Light Surfaces — Crisp Warm Alabaster
-val LightBackground = Color(0xFFF6F8F7)
+// Light Surfaces — Cool Lavender-Mist Editorial Canvas
+val LightBackground = Color(0xFFF4F5FB)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEAEFEA)
+val LightSurfaceVariant = Color(0xFFEBEEF8)
 val LightSurfaceContainerLowest = Color(0xFFFFFFFF)
-val LightSurfaceContainerLow = Color(0xFFF2F6F4)
-val LightSurfaceContainer = Color(0xFFECF1EE)
-val LightSurfaceContainerHigh = Color(0xFFE5EBE7)
-val LightSurfaceContainerHighest = Color(0xFFDEE6E1)
-val LightOnBackground = Color(0xFF111B18)
-val LightOnSurface = Color(0xFF111B18)
-val LightOnSurfaceVariant = Color(0xFF4A5B55)
-val LightOutline = Color(0xFF71837D)
-val LightOutlineVariant = Color(0xFFD3DDD8)
+val LightSurfaceContainerLow = Color(0xFFF8F9FD)
+val LightSurfaceContainer = Color(0xFFF0F2FA)
+val LightSurfaceContainerHigh = Color(0xFFE7EAF6)
+val LightSurfaceContainerHighest = Color(0xFFDDE1F2)
+val LightOnBackground = Color(0xFF111322)
+val LightOnSurface = Color(0xFF111322)
+val LightOnSurfaceVariant = Color(0xFF525870)
+val LightOutline = Color(0xFF7B819B)
+val LightOutlineVariant = Color(0xFFD6DAEA)
 
-// Dark Surfaces — Rich Slate Pine (Modern Dark Mode)
-val DarkPrimary = Color(0xFF4FD1A5)
-val DarkOnPrimary = Color(0xFF003828)
-val DarkPrimaryContainer = Color(0xFF0B5D4A)
-val DarkOnPrimaryContainer = Color(0xFFCFF7E8)
+// Dark Surfaces — Deep Midnight Obsidian
+val DarkPrimary = Color(0xFF818CF8)
+val DarkOnPrimary = Color(0xFF1E1B4B)
+val DarkPrimaryContainer = Color(0xFF3730A3)
+val DarkOnPrimaryContainer = Color(0xFFE0E7FF)
 
-val DarkSecondary = Color(0xFF5EEAD4)
-val DarkOnSecondary = Color(0xFF003731)
-val DarkSecondaryContainer = Color(0xFF124E46)
-val DarkOnSecondaryContainer = Color(0xFFCCFBF1)
+val DarkSecondary = Color(0xFFFB7185)
+val DarkOnSecondary = Color(0xFF4C0519)
+val DarkSecondaryContainer = Color(0xFF881337)
+val DarkOnSecondaryContainer = Color(0xFFFFE4E6)
 
-val DarkBackground = Color(0xFF0B141A)
-val DarkSurface = Color(0xFF111B21)
-val DarkSurfaceVariant = Color(0xFF1F2C34)
-val DarkSurfaceContainerLowest = Color(0xFF091015)
-val DarkSurfaceContainerLow = Color(0xFF111B21)
-val DarkSurfaceContainer = Color(0xFF18242B)
-val DarkSurfaceContainerHigh = Color(0xFF1F2C34)
-val DarkSurfaceContainerHighest = Color(0xFF283740)
-val DarkOnBackground = Color(0xFFE9EDEF)
-val DarkOnSurface = Color(0xFFE9EDEF)
-val DarkOnSurfaceVariant = Color(0xFF9FB0B8)
-val DarkOutline = Color(0xFF5B6D77)
-val DarkOutlineVariant = Color(0xFF2A3942)
+val DarkTertiary = Color(0xFF22D3EE)
+val DarkOnTertiary = Color(0xFF083344)
+val DarkTertiaryContainer = Color(0xFF164E63)
+val DarkOnTertiaryContainer = Color(0xFFCFFAFE)
 
-// Semantic Chat & Status Colors
+val DarkBackground = Color(0xFF0B0D17)
+val DarkSurface = Color(0xFF121526)
+val DarkSurfaceVariant = Color(0xFF1E2238)
+val DarkSurfaceContainerLowest = Color(0xFF080A12)
+val DarkSurfaceContainerLow = Color(0xFF14182B)
+val DarkSurfaceContainer = Color(0xFF1A1F36)
+val DarkSurfaceContainerHigh = Color(0xFF222845)
+val DarkSurfaceContainerHighest = Color(0xFF2B3254)
+val DarkOnBackground = Color(0xFFEEF0FA)
+val DarkOnSurface = Color(0xFFEEF0FA)
+val DarkOnSurfaceVariant = Color(0xFFA2A8C4)
+val DarkOutline = Color(0xFF5C6382)
+val DarkOutlineVariant = Color(0xFF2B3254)
+
+// Semantic Chat & Status Colors (ZERO WhatsApp Green)
 val ErrorRed = Color(0xFFDC2626)
 val ErrorContainerLight = Color(0xFFFEE2E2)
 val ErrorContainerDark = Color(0xFF7F1D1D)
 
-val OutgoingBubbleLight = Color(0xFFD9FDD3)
-val OutgoingBubbleTextLight = Color(0xFF111B18)
+val OutgoingBubbleLight = Color(0xFF4F46E5)
+val OutgoingBubbleTextLight = Color(0xFFFFFFFF)
 val IncomingBubbleLight = Color(0xFFFFFFFF)
-val IncomingBubbleTextLight = Color(0xFF111B18)
-val ChatMetaLight = Color(0xFF5C6E67)
+val IncomingBubbleTextLight = Color(0xFF151829)
+val ChatMetaLight = Color(0xFF6B718B)
 
-val OutgoingBubbleDark = Color(0xFF005C4B)
-val OutgoingBubbleTextDark = Color(0xFFE9EDEF)
-val IncomingBubbleDark = Color(0xFF202C33)
-val IncomingBubbleTextDark = Color(0xFFE9EDEF)
-val ChatMetaDark = Color(0xFF98AEB8)
+val OutgoingBubbleDark = Color(0xFF4338CA)
+val OutgoingBubbleTextDark = Color(0xFFF5F6FF)
+val IncomingBubbleDark = Color(0xFF1E233A)
+val IncomingBubbleTextDark = Color(0xFFECEFFA)
+val ChatMetaDark = Color(0xFF9EA5C4)
 
-val ReadTickBlue = Color(0xFF1E90D6)
-val OnlineGreen = Color(0xFF22C55E)
-val UnreadBadgeEmerald = Color(0xFF0F9D58)
-val ReplyAccentEmerald = Color(0xFF0B8A67)
-val StatusRingUnread = Color(0xFF10B981)
+val ReadTickCyan = Color(0xFF22D3EE)
+val OnlineCyan = Color(0xFF06B6D4)
+val UnreadBadgeCoral = Color(0xFFF43F5E)
+val ReplyAccentCoral = Color(0xFFF43F5E)
+val StatusRingUnread = Color(0xFF6366F1)
 val StatusRingSeen = Color(0xFF94A3B8)
 
-// Deterministic Avatar & Status Background Palettes
+// Deterministic Avatar & Story Gradient Palettes
 val AvatarPalette = listOf(
-    Color(0xFF0B5D4A),
-    Color(0xFF1D4ED8),
-    Color(0xFF7C3AED),
-    Color(0xFFBE185D),
-    Color(0xFFB45309),
-    Color(0xFF0F766E),
-    Color(0xFF4338CA),
-    Color(0xFF475569)
+    Color(0xFF4F46E5), // Indigo
+    Color(0xFFE11D48), // Coral Rose
+    Color(0xFF7C3AED), // Violet
+    Color(0xFF0891B2), // Cyan
+    Color(0xFFD97706), // Amber
+    Color(0xFF2563EB), // Cobalt
+    Color(0xFFDB2777), // Fuchsia
+    Color(0xFF475569)  // Slate
 )
 
 val StatusBackgrounds = listOf(
-    listOf(Color(0xFF0B5D4A), Color(0xFF14B8A6)),
-    listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6)),
-    listOf(Color(0xFF581C87), Color(0xFFA855F7)),
+    listOf(Color(0xFF3730A3), Color(0xFF7C3AED)),
     listOf(Color(0xFF9F1239), Color(0xFFF43F5E)),
+    listOf(Color(0xFF155E75), Color(0xFF22D3EE)),
+    listOf(Color(0xFF1E3A8A), Color(0xFF6366F1)),
     listOf(Color(0xFF78350F), Color(0xFFF59E0B)),
-    listOf(Color(0xFF0F766E), Color(0xFF2DD4BF)),
-    listOf(Color(0xFF312E81), Color(0xFF6366F1)),
-    listOf(Color(0xFF1E293B), Color(0xFF475569))
+    listOf(Color(0xFF831843), Color(0xFFEC4899)),
+    listOf(Color(0xFF312E81), Color(0xFF38BDF8)),
+    listOf(Color(0xFF1E293B), Color(0xFF64748B))
 )

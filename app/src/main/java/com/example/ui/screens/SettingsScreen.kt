@@ -24,7 +24,12 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,7 +66,10 @@ fun SettingsScreen(
     fallbackEmail: String,
     fallbackPhoto: String?,
     isDarkTheme: Boolean,
+    showChatWallpaper: Boolean = true,
     onToggleDarkTheme: () -> Unit,
+    onToggleChatWallpaper: () -> Unit = {},
+    onOpenStarredMessages: () -> Unit = {},
     onSaveProfile: (displayName: String, about: String, phone: String?, online: Boolean) -> Unit,
     onSignOut: () -> Unit,
     onBack: () -> Unit
@@ -140,8 +148,17 @@ fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             ListItem(
+                headlineContent = { Text(stringResource(R.string.starred_messages)) },
+                supportingContent = { Text("Jump to important saved messages across chats") },
+                leadingContent = { Icon(Icons.Rounded.Star, contentDescription = null) },
+                modifier = Modifier
+                    .clickable(onClick = onOpenStarredMessages)
+                    .testTag("settings_starred_row")
+            )
+
+            ListItem(
                 headlineContent = { Text("Dark appearance") },
-                supportingContent = { Text("Switch between crisp light and slate pine dark") },
+                supportingContent = { Text("Switch between Lavender Mist and Midnight Obsidian") },
                 leadingContent = { Icon(Icons.Rounded.DarkMode, contentDescription = null) },
                 trailingContent = {
                     Switch(
@@ -153,8 +170,21 @@ fun SettingsScreen(
             )
 
             ListItem(
+                headlineContent = { Text("Aurora chat glow") },
+                supportingContent = { Text("Show subtle soft aurora mesh behind message bubbles") },
+                leadingContent = { Icon(Icons.Rounded.Wallpaper, contentDescription = null) },
+                trailingContent = {
+                    Switch(
+                        checked = showChatWallpaper,
+                        onCheckedChange = { onToggleChatWallpaper() },
+                        modifier = Modifier.testTag("wallpaper_switch")
+                    )
+                }
+            )
+
+            ListItem(
                 headlineContent = { Text("Active online status") },
-                supportingContent = { Text("Show green dot when active in Chatter") },
+                supportingContent = { Text("Show cyan presence dot when active on Chatter") },
                 leadingContent = { Icon(Icons.Rounded.Visibility, contentDescription = null) },
                 trailingContent = {
                     Switch(
@@ -238,6 +268,14 @@ fun SettingsScreen(
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("Available", "At work", "Coffee break", "In a meeting", "Busy")) { preset ->
+                            AssistChip(
+                                onClick = { aboutDraft = preset },
+                                label = { Text(preset, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = phoneDraft,
                         onValueChange = { if (it.length <= 30) phoneDraft = it },

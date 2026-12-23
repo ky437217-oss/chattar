@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Done
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +58,13 @@ fun AvatarCircle(
     ringColor: Color? = null
 ) {
     val safeColor = AvatarPalette[abs(colorIndex) % AvatarPalette.size]
+    val secondaryColor = AvatarPalette[(abs(colorIndex) + 2) % AvatarPalette.size]
     val palette = ChatterThemeExtras.palette
+    val avatarShape = RoundedCornerShape(size * 0.34f)
     val outerModifier = if (ringColor != null) {
         modifier
             .size(size + 6.dp)
-            .border(width = 2.5.dp, color = ringColor, shape = CircleShape)
+            .border(width = 2.5.dp, color = ringColor, shape = RoundedCornerShape((size + 6.dp) * 0.34f))
             .padding(3.dp)
     } else {
         modifier.size(size)
@@ -70,12 +74,15 @@ fun AvatarCircle(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
+                .clip(avatarShape)
                 .background(
-                    when {
-                        isSelf -> MaterialTheme.colorScheme.primary
-                        else -> safeColor
-                    }
+                    Brush.linearGradient(
+                        colors = if (isSelf) {
+                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+                        } else {
+                            listOf(safeColor, secondaryColor.copy(alpha = 0.85f))
+                        }
+                    )
                 ),
             contentAlignment = Alignment.Center
         ) {

@@ -38,27 +38,27 @@ val LocalChatterPalette = staticCompositionLocalOf {
         incomingBubble = IncomingBubbleLight,
         incomingBubbleText = IncomingBubbleTextLight,
         chatMeta = ChatMetaLight,
-        readTick = ReadTickBlue,
-        onlineDot = OnlineGreen,
-        unreadBadge = UnreadBadgeEmerald,
-        chatWallpaperScrim = Color(0x28ECE9E2),
+        readTick = ReadTickCyan,
+        onlineDot = OnlineCyan,
+        unreadBadge = UnreadBadgeCoral,
+        chatWallpaperScrim = Color(0x14F4F5FB),
         isDark = false
     )
 }
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldPrimary,
-    onPrimary = EmeraldOnPrimary,
-    primaryContainer = EmeraldPrimaryContainer,
-    onPrimaryContainer = EmeraldOnPrimaryContainer,
-    secondary = TealSecondary,
-    onSecondary = TealOnSecondary,
-    secondaryContainer = TealSecondaryContainer,
-    onSecondaryContainer = TealOnSecondaryContainer,
-    tertiary = MintTertiary,
-    onTertiary = MintOnTertiary,
-    tertiaryContainer = MintTertiaryContainer,
-    onTertiaryContainer = MintOnTertiaryContainer,
+    primary = IndigoPrimary,
+    onPrimary = IndigoOnPrimary,
+    primaryContainer = IndigoPrimaryContainer,
+    onPrimaryContainer = IndigoOnPrimaryContainer,
+    secondary = CoralSecondary,
+    onSecondary = CoralOnSecondary,
+    secondaryContainer = CoralSecondaryContainer,
+    onSecondaryContainer = CoralOnSecondaryContainer,
+    tertiary = CyanTertiary,
+    onTertiary = CyanOnTertiary,
+    tertiaryContainer = CyanTertiaryContainer,
+    onTertiaryContainer = CyanOnTertiaryContainer,
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,
@@ -85,8 +85,10 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = DarkOnSecondary,
     secondaryContainer = DarkSecondaryContainer,
     onSecondaryContainer = DarkOnSecondaryContainer,
-    tertiary = MintTertiary,
-    onTertiary = MintOnTertiary,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
@@ -105,10 +107,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 val ChatterShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable
@@ -124,10 +126,10 @@ fun ChatterTheme(
             incomingBubble = IncomingBubbleDark,
             incomingBubbleText = IncomingBubbleTextDark,
             chatMeta = ChatMetaDark,
-            readTick = Color(0xFF53BDEB),
-            onlineDot = OnlineGreen,
-            unreadBadge = Color(0xFF00A884),
-            chatWallpaperScrim = Color(0xEA0B141A),
+            readTick = ReadTickCyan,
+            onlineDot = OnlineCyan,
+            unreadBadge = UnreadBadgeCoral,
+            chatWallpaperScrim = Color(0xF00B0D17),
             isDark = true
         )
     } else {
@@ -137,10 +139,10 @@ fun ChatterTheme(
             incomingBubble = IncomingBubbleLight,
             incomingBubbleText = IncomingBubbleTextLight,
             chatMeta = ChatMetaLight,
-            readTick = ReadTickBlue,
-            onlineDot = OnlineGreen,
-            unreadBadge = UnreadBadgeEmerald,
-            chatWallpaperScrim = Color(0x18ECE9E2),
+            readTick = ReadTickCyan,
+            onlineDot = OnlineCyan,
+            unreadBadge = UnreadBadgeCoral,
+            chatWallpaperScrim = Color(0x45F4F5FB),
             isDark = false
         )
     }
