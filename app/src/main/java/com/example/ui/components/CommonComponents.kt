@@ -46,14 +46,14 @@ import kotlin.math.abs
 @Composable
 fun AvatarCircle(
     name: String,
+    modifier: Modifier = Modifier,
     photoUrl: String? = null,
     colorIndex: Int = abs(name.hashCode()) % AvatarPalette.size,
     size: Dp = 48.dp,
     isGroup: Boolean = false,
     isSelf: Boolean = false,
     showOnlineDot: Boolean = false,
-    ringColor: Color? = null,
-    modifier: Modifier = Modifier
+    ringColor: Color? = null
 ) {
     val safeColor = AvatarPalette[abs(colorIndex) % AvatarPalette.size]
     val palette = ChatterThemeExtras.palette
@@ -170,8 +170,8 @@ fun LoadingCenter(modifier: Modifier = Modifier) {
 @Composable
 fun ErrorStatePane(
     message: String,
-    onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier
