@@ -25,3 +25,12 @@ This is an initial web foundation, not a complete feature-parity release. Group 
 Deploy the `web` directory as a Vite project on Vercel. Add the same `VITE_*` variables to the Vercel project environment. Firebase Authentication must allow the deployed domain under Authorized domains.
 
 Firestore security rules are not changed by this web scaffold. Validate web operations against the existing rules and Firebase Emulator before public launch.
+
+## Free Android APK distribution
+
+The public APK release page is:
+https://github.com/ky437217-oss/chattar/releases
+
+When a signed Android release APK is ready, publish a GitHub Release and attach the file with the exact name `chattar.apk`. The website's Android APK releases link opens this page. Do not upload keystores, signing passwords, Firebase service-account files, or other private credentials to GitHub.
+
+The APK has not been built or uploaded yet. Until a signed APK is attached to a release, visitors will not have an installable download.
