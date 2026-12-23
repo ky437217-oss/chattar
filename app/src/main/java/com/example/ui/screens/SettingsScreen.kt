@@ -21,9 +21,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -55,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DeviceSecuritySnapshot
 import com.example.data.UserProfile
 import com.example.ui.components.AvatarCircle
 
@@ -67,8 +71,11 @@ fun SettingsScreen(
     fallbackPhoto: String?,
     isDarkTheme: Boolean,
     showChatWallpaper: Boolean = true,
+    screenPrivacyEnabled: Boolean = false,
+    securitySnapshot: DeviceSecuritySnapshot? = null,
     onToggleDarkTheme: () -> Unit,
     onToggleChatWallpaper: () -> Unit = {},
+    onToggleScreenPrivacy: (Boolean) -> Unit = {},
     onOpenStarredMessages: () -> Unit = {},
     onSaveProfile: (displayName: String, about: String, phone: String?, online: Boolean) -> Unit,
     onSignOut: () -> Unit,
@@ -196,6 +203,68 @@ fun SettingsScreen(
                 }
             )
 
+            ListItem(
+                headlineContent = { Text("Screen privacy") },
+                supportingContent = { Text("Block screenshots, screen recording, and Recents previews") },
+                leadingContent = { Icon(Icons.Rounded.Security, contentDescription = null) },
+                trailingContent = {
+                    Switch(
+                        checked = screenPrivacyEnabled,
+                        onCheckedChange = onToggleScreenPrivacy,
+                        modifier = Modifier.testTag("screen_privacy_switch")
+                    )
+                }
+            )
+
+            if (securitySnapshot != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("android_protection_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Security,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Android protection",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                        SecurityStatusRow("HTTPS-only network policy", securitySnapshot.httpsOnly)
+                        SecurityStatusRow("Auto-backup disabled", securitySnapshot.backupDisabled)
+                        SecurityStatusRow("Overlay & tapjacking guard", securitySnapshot.tapjackingProtected)
+                        SecurityStatusRow("App Check attestation wired", securitySnapshot.appCheckConfigured)
+                        SecurityStatusRow(
+                            if (securitySnapshot.sensitiveClipboard) "Sensitive clipboard masking (Android 13+)"
+                            else "Clipboard masking (requires Android 13+)",
+                            securitySnapshot.sensitiveClipboard
+                        )
+                        val envLabel = when {
+                            securitySnapshot.hasRootIndicators -> "Environment: root indicators detected"
+                            securitySnapshot.isEmulator -> "Environment: emulator / test device"
+                            securitySnapshot.isDebuggableBuild -> "Environment: debug build"
+                            else -> "Environment: standard release device"
+                        }
+                        Text(
+                            text = envLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(16.dp),
@@ -319,3 +388,21 @@ fun SettingsScreen(
         )
     }
 }
+
+@Composable
+private fun SecurityStatusRow(label: String, active: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = if (active) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+            contentDescription = null,
+            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+

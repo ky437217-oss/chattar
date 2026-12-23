@@ -278,8 +278,11 @@ private fun AiAssistantPane(
                     AiMessageCard(
                         bubble = bubble,
                         onCopy = {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cb?.setPrimaryClip(ClipData.newPlainText("Chatter AI", bubble.text))
+                            com.example.data.AndroidProtectionHelper.copyTextSecurely(
+                                context = context,
+                                label = "Chatter AI",
+                                text = bubble.text
+                            )
                             onNotify("Copied AI response")
                         },
                         onSaveToNotes = { onSaveToNotes(bubble.text) }

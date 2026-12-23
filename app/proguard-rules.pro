@@ -1,21 +1,27 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Chatter Release R8 / ProGuard Hardening Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep stack trace line numbers with obfuscated source filename
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Firestore / reflection data models intact
+-keep class com.example.data.** { *; }
+-keepclassmembers class com.example.data.** {
+    <init>(...);
+    <fields>;
+    <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Preserve annotations and generic signatures used by Firestore, Moshi, and Kotlin Serialization
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Firebase App Check / Auth / Firestore / AI Logic safety rules
+-dontwarn com.google.firebase.**
+-dontwarn org.slf4j.**
+-dontwarn okio.**
+
+# Strip verbose and debug logs in release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

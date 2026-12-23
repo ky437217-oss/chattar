@@ -843,8 +843,11 @@ fun ChatDetailScreen(
                         headlineContent = { Text("Copy text") },
                         leadingContent = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                         modifier = Modifier.clickable {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cb?.setPrimaryClip(ClipData.newPlainText("Chatter message", msg.text))
+                            com.example.data.AndroidProtectionHelper.copyTextSecurely(
+                                context = context,
+                                label = "Chatter message",
+                                text = msg.text
+                            )
                             onNotify("Copied to clipboard")
                             selectedMessage = null
                         }

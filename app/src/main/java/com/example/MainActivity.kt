@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.AndroidProtectionHelper
 import com.example.data.AppRoute
 import com.example.data.ChatterRepository
 import com.example.data.DirectoryEntry
@@ -118,10 +119,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Configure Firebase App Check with launch intent before any UI or Firebase calls.
         configureAppCheck(this, intent)
+        AndroidProtectionHelper.applyWindowProtections(this)
         enableEdgeToEdge()
         setContent {
             AppRoot()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AndroidProtectionHelper.applyTapjackingProtection(this)
     }
 }
 
@@ -421,6 +428,13 @@ private fun AuthenticatedChatterApp(user: FirebaseUser) {
             }
 
             is AppRoute.Settings -> {
+                val hostActivity = context as? ComponentActivity
+                var screenPrivacyEnabled by remember(context) {
+                    mutableStateOf(AndroidProtectionHelper.isScreenPrivacyEnabled(context))
+                }
+                val securitySnapshot = remember(context, screenPrivacyEnabled) {
+                    AndroidProtectionHelper.inspectDeviceSecurity(context)
+                }
                 SettingsScreen(
                     profile = myProfile,
                     fallbackName = viewModel.currentDisplayName(),
@@ -428,8 +442,20 @@ private fun AuthenticatedChatterApp(user: FirebaseUser) {
                     fallbackPhoto = viewModel.currentPhotoUrl(),
                     isDarkTheme = isDark,
                     showChatWallpaper = showChatWallpaper,
+                    screenPrivacyEnabled = screenPrivacyEnabled,
+                    securitySnapshot = securitySnapshot,
                     onToggleDarkTheme = { viewModel.toggleDarkTheme(isDark) },
                     onToggleChatWallpaper = viewModel::toggleChatWallpaper,
+                    onToggleScreenPrivacy = { next ->
+                        screenPrivacyEnabled = next
+                        if (hostActivity != null) {
+                            AndroidProtectionHelper.setScreenPrivacyEnabled(hostActivity, next)
+                            viewModel.notifyMessage(
+                                if (next) "Screen privacy enabled (screenshots blocked)"
+                                else "Screen privacy disabled"
+                            )
+                        }
+                    },
                     onOpenStarredMessages = { viewModel.navigateTo(AppRoute.StarredMessages) },
                     onSaveProfile = { name, about, phone, online ->
                         viewModel.updateProfile(name, about, phone, online)
