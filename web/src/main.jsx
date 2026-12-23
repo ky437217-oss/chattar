@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
-import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { ArrowUpRight, Check, CircleUserRound, MessageCircle, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { auth, db, firebaseConfigured, googleProvider, missing } from "./firebase";
 import "./style.css";
@@ -27,16 +27,21 @@ function App() {
     const name = user.displayName || user.email?.split("@")[0] || "Chattar User";
     const syncProfile = async () => {
       try {
-        await setDoc(profileRef, {
+        const [profileSnap, directorySnap] = await Promise.all([getDoc(profileRef), getDoc(directoryRef)]);
+        const profileFields = {
           userId: user.uid, displayName: name, email: user.email || "",
           photoUrl: user.photoURL || null, about: "Hey there! I am using Chattar.",
           online: true, lastSeenAt: serverTimestamp(), updatedAt: serverTimestamp(),
-        }, { merge: true });
-        await setDoc(directoryRef, {
+        };
+        const directoryFields = {
           userId: user.uid, displayName: name, photoUrl: user.photoURL || null,
           about: "Hey there! I am using Chattar.", online: true, visibility: "public",
           lastSeenAt: serverTimestamp(), updatedAt: serverTimestamp(),
-        }, { merge: true });
+        };
+        if (profileSnap.exists()) await updateDoc(profileRef, profileFields);
+        else await setDoc(profileRef, { ...profileFields, createdAt: serverTimestamp() });
+        if (directorySnap.exists()) await updateDoc(directoryRef, directoryFields);
+        else await setDoc(directoryRef, { ...directoryFields, createdAt: serverTimestamp() });
       } catch (e) { setError(e.message); }
     };
     syncProfile();
